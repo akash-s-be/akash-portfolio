@@ -75,7 +75,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 sm:pt-4 pointer-events-none">
       <div className="w-full pointer-events-auto">
-        <div className="liquid-glass-strong liquid-sheen rounded-2xl sm:rounded-full px-3 py-2 sm:px-4 sm:py-2 flex items-center justify-between gap-2">
+        <div className="liquid-navbar liquid-sheen rounded-2xl sm:rounded-full px-3 py-2 sm:px-4 sm:py-2 flex items-center justify-between gap-2">
           {/* Brand Signature */}
           <a
             href="#hero"
@@ -126,7 +126,7 @@ export function Navbar() {
               type="button"
               onClick={toggleMotionPaused}
               aria-label={motionLabel}
-              className="touch-target liquid-pill inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="touch-target liquid-pill inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               {isMotionPaused ? (
                 <Play aria-hidden="true" className="h-3.5 w-3.5 text-cyan-400" />

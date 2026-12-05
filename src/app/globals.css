@@ -57,6 +57,7 @@
   --scrollbar-thumb: rgba(125, 211, 252, 0.32);
   --scrollbar-track: rgba(2, 6, 18, 0.75);
   --focus-ring: #38bdf8;
+  --navbar-bg: rgba(5, 13, 32, 0.88);
   --mobile-menu-bg: rgba(5, 13, 32, 0.96);
   --dialog-backdrop: rgba(1, 5, 16, 0.78);
 
@@ -121,6 +122,7 @@ html[data-theme="light"] {
   --scrollbar-thumb: rgba(100, 116, 139, 0.45);
   --scrollbar-track: rgba(226, 232, 240, 0.55);
   --focus-ring: #0284c7;
+  --navbar-bg: rgba(255, 255, 255, 0.9);
   --mobile-menu-bg: rgba(255, 255, 255, 0.96);
   --dialog-backdrop: rgba(15, 23, 42, 0.36);
 }
@@ -218,6 +220,17 @@ html[data-theme="light"] body {
     -webkit-backdrop-filter: blur(20px) saturate(185%);
     border: 1px solid var(--inner-card-border);
     box-shadow: var(--inner-card-shadow);
+  }
+
+  /* High-opacity frosted floating navbar so scrolled content never obscures nav items */
+  .liquid-navbar {
+    position: relative;
+    background: var(--navbar-bg);
+    backdrop-filter: blur(36px) saturate(210%);
+    -webkit-backdrop-filter: blur(36px) saturate(210%);
+    border: 1px solid var(--glass-border);
+    border-bottom-color: var(--glass-border-bottom);
+    box-shadow: var(--glass-inset), var(--glass-shadow);
   }
 
   /* High-opacity frosted mobile drawer so underlying page text never bleeds through */

@@ -67,7 +67,7 @@ export const RESUME = {
     phoneHref: "tel:+917339442964",
     linkedinUrl: "https://www.linkedin.com/in/s-akash-be",
     linkedinDisplay: "linkedin.com/in/s-akash-be",
-    location: "Pollachi, Tamil Nadu, India",
+    location: "Pollachi, Coimbatore, Tamil Nadu, India",
     summary: [
       "Frontend Developer with 3.5+ years of experience building scalable web and mobile applications using React.js, Next.js, React Native, TypeScript and JavaScript. Skilled in building applications from scratch, reusable component architecture, and enterprise features such as RBAC, multi-tenancy, dynamic theming, SSO and complex workflows.",
       "Experienced in AI-powered feature integration and AI-assisted development across FinTech, ESG and Insurance domains. Proficient in state management, API integration, performance optimization, automated testing, CI/CD, SIT/UAT/PROD releases, production support, developer mentoring and code quality practices using SonarQube, ESLint and testing tools.",
@@ -377,7 +377,7 @@ export const RESUME = {
     company: "Pirai Infotech Private Limited",
     companyUrl: "https://www.piraiinfo.com/",
     period: "June 2023 – Present",
-    location: "Pollachi, Tamil Nadu",
+    location: "Pollachi, Coimbatore, Tamil Nadu",
     responsibilities: [
       "Design and develop scalable web and mobile applications using React.js, Next.js, React Native, TypeScript and JavaScript, translating business requirements into production-ready solutions.",
       "Build enterprise applications with multiple roles, granular permissions, organizations, hierarchies, subscriptions, SSO authentication and complex business workflows.",

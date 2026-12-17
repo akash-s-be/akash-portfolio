@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   Bot,
   Code2,
@@ -12,6 +12,7 @@ import {
 import { RESUME, type SkillCategory } from "@/data/resume";
 import { trackEvent } from "@/lib/analytics";
 import { LiquidCard } from "./LiquidCard";
+import { useMotionPreferences } from "./MotionPreferencesContext";
 
 const ACCENT_STYLES: Record<
   SkillCategory["accent"],
@@ -50,7 +51,18 @@ const ACCENT_STYLES: Record<
 };
 
 export function SkillsSection() {
+  const sectionRef = useRef<HTMLElement>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const { isMotionPaused } = useMotionPreferences();
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 150, damping: 28 });
+  const gridY = useTransform(smoothProgress, [0, 0.22, 0.82, 1], [36, 0, 0, -22]);
+  const gridScale = useTransform(smoothProgress, [0, 0.22, 0.82, 1], [0.96, 1, 1, 0.98]);
+  const gridRotateX = useTransform(smoothProgress, [0, 0.22, 0.82, 1], [6, 0, 0, -3]);
 
   const visibleCategories =
     selectedCategory === "all"
@@ -58,14 +70,18 @@ export function SkillsSection() {
       : RESUME.skillCategories.filter((c) => c.id === selectedCategory);
 
   return (
-    <section id="skills" className="py-14 sm:py-20 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20">
+    <section
+      ref={sectionRef}
+      id="skills"
+      className="py-14 sm:py-20 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20"
+    >
       <div className="w-full">
         {/* Section Heading */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.45 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8 sm:mb-10"
         >
           <div className="space-y-2.5">
@@ -143,10 +159,20 @@ export function SkillsSection() {
         {/* Skills Bento Cards */}
         <motion.div
           layout
+          style={
+            isMotionPaused
+              ? undefined
+              : {
+                  y: gridY,
+                  scale: gridScale,
+                  rotateX: gridRotateX,
+                  transformPerspective: 1100,
+                }
+          }
           className={`grid gap-4 sm:gap-5 ${
             visibleCategories.length === 1
               ? "grid-cols-1"
-              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
+              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
           }`}
         >
           <AnimatePresence mode="popLayout">
@@ -157,10 +183,15 @@ export function SkillsSection() {
                 <motion.div
                   key={cat.id}
                   layout
-                  initial={{ opacity: 0, scale: 0.96, y: 14 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.96, y: -10 }}
-                  transition={{ duration: 0.28, delay: idx * 0.04 }}
+                  initial={{ opacity: 0, scale: 0.94, y: 24, rotateX: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
+                  exit={{ opacity: 0, scale: 0.94, y: -12 }}
+                  transition={{
+                    duration: 0.42,
+                    delay: idx * 0.06,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  style={{ transformPerspective: 1000 }}
                   className={
                     selectedCategory === "all" && idx === 0
                       ? "md:col-span-2 lg:col-span-1"
@@ -168,6 +199,8 @@ export function SkillsSection() {
                   }
                 >
                   <LiquidCard
+                    interactiveTilt
+                    shimmerSweep
                     glowColor={style.glow}
                     className="scroll-reveal-card rounded-3xl p-5 sm:p-6 h-full"
                   >
@@ -190,13 +223,20 @@ export function SkillsSection() {
                     </p>
 
                     <ul className="mt-4 flex flex-wrap gap-2">
-                      {cat.items.map((skill) => (
-                        <li
+                      {cat.items.map((skill, chipIdx) => (
+                        <motion.li
                           key={skill}
-                          className="liquid-pill rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-transform hover:-translate-y-0.5"
+                          initial={{ opacity: 0, scale: 0.9, y: 6 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{
+                            duration: 0.25,
+                            delay: Math.min(chipIdx * 0.03, 0.35),
+                          }}
+                          whileHover={{ y: -2, scale: 1.05 }}
+                          className="liquid-pill rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] cursor-default"
                         >
                           {skill}
-                        </li>
+                        </motion.li>
                       ))}
                     </ul>
                   </LiquidCard>

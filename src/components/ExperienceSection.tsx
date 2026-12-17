@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   Award,
   Briefcase,
@@ -16,15 +16,47 @@ import {
 import { RESUME } from "@/data/resume";
 import { trackEvent } from "@/lib/analytics";
 import { LiquidCard } from "./LiquidCard";
+import { useMotionPreferences } from "./MotionPreferencesContext";
 
 export function ExperienceSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
   const [activeStage, setActiveStage] = useState<number>(6);
+  const [autoCyclePaused, setAutoCyclePaused] = useState<boolean>(false);
+  const { isMotionPaused } = useMotionPreferences();
+
+  const { scrollYProgress: sectionProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothSection = useSpring(sectionProgress, { stiffness: 150, damping: 28 });
+  const leftColX = useTransform(smoothSection, [0, 0.26], [-24, 0]);
+  const rightColX = useTransform(smoothSection, [0, 0.26], [24, 0]);
+
+  const { scrollYProgress: timelineProgress } = useScroll({
+    target: timelineRef,
+    offset: ["start 82%", "end 55%"],
+  });
+  const beamScaleY = useSpring(timelineProgress, { stiffness: 180, damping: 26 });
+
+  useEffect(() => {
+    if (isMotionPaused || autoCyclePaused) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const timer = window.setInterval(() => {
+      setActiveStage((prev) => (prev >= 6 ? 1 : prev + 1));
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [isMotionPaused, autoCyclePaused]);
+
   const currentStage =
     RESUME.qualityPipeline.find((s) => s.step === activeStage) ??
     RESUME.qualityPipeline[5];
 
   return (
     <section
+      ref={sectionRef}
       id="experience"
       className="py-14 sm:py-20 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20"
     >
@@ -33,7 +65,7 @@ export function ExperienceSection() {
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
+          viewport={{ once: true, amount: 0.1 }}
           transition={{ duration: 0.45 }}
           className="space-y-2.5"
         >
@@ -52,14 +84,20 @@ export function ExperienceSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Professional Experience Card */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.5 }}
+            initial={{ opacity: 0, y: 24, rotateX: 6 }}
+            whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            style={
+              isMotionPaused
+                ? { transformPerspective: 1000 }
+                : { x: leftColX, transformPerspective: 1000 }
+            }
             className="lg:col-span-7 flex"
           >
             <LiquidCard
               strong
+              shimmerSweep
               glowColor="rgba(52, 211, 153, 0.22)"
               className="scroll-reveal-card rounded-3xl p-6 sm:p-8 w-full flex flex-col justify-between"
             >
@@ -102,20 +140,44 @@ export function ExperienceSection() {
                     </div>
                   </div>
 
-                  <ul className="mt-5 space-y-3">
-                    {RESUME.experience.responsibilities.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--text-secondary)]"
-                      >
-                        <CheckCircle2
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0 text-[var(--accent-cyan)] mt-1"
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div ref={timelineRef} className="relative mt-5 pl-6">
+                    {/* Scroll-Driven Laser Timeline Beam */}
+                    <motion.div
+                      aria-hidden="true"
+                      style={
+                        isMotionPaused
+                          ? { transformOrigin: "top", scaleY: 1 }
+                          : { transformOrigin: "top", scaleY: beamScaleY }
+                      }
+                      className="absolute left-[7px] top-2 bottom-2 w-[2px] rounded-full bg-gradient-to-b from-cyan-400 via-sky-500 to-emerald-400 opacity-75"
+                    />
+                    <ul className="space-y-3.5">
+                      {RESUME.experience.responsibilities.map((item, idx) => (
+                        <motion.li
+                          key={item}
+                          initial={{ opacity: 0, x: -12 }}
+                          whileInView={{ opacity: 1, x: 0 }}
+                          viewport={{ once: true, amount: 0.1 }}
+                          transition={{
+                            duration: 0.38,
+                            delay: Math.min(idx * 0.06, 0.36),
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                          className="relative flex items-start gap-2.5 text-sm leading-relaxed text-[var(--text-secondary)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="absolute -left-[22px] top-[7px] h-2.5 w-2.5 rounded-full bg-[var(--accent-cyan)] shadow-[0_0_10px_var(--accent-cyan)] ring-2 ring-[var(--bg-base)]"
+                          />
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0 text-[var(--accent-cyan)] mt-1"
+                          />
+                          <span>{item}</span>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
 
                 {/* Delivery & Domain Summary Grid filling bottom cleanly */}
@@ -139,7 +201,10 @@ export function ExperienceSection() {
           </motion.div>
 
           {/* Right Column: Interactive 6-Stage Quality Gate + Awards + Education */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
+          <motion.div
+            style={isMotionPaused ? undefined : { x: rightColX }}
+            className="lg:col-span-5 flex flex-col gap-6"
+          >
             {/* Interactive 6-Level Quality Pipeline */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -183,6 +248,7 @@ export function ExperienceSection() {
                         key={stage.step}
                         type="button"
                         onClick={() => {
+                          setAutoCyclePaused(true);
                           setActiveStage(stage.step);
                           trackEvent("quality_stage_selected", {
                             step: stage.step,
@@ -191,16 +257,23 @@ export function ExperienceSection() {
                           });
                         }}
                         aria-pressed={selected}
-                        className={`relative rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer border ${
+                        className={`relative overflow-hidden rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer border ${
                           selected
-                            ? "liquid-tab-active text-[var(--text-primary)]"
+                            ? "border-transparent text-[var(--text-primary)]"
                             : "border-[var(--hairline-border)] bg-[var(--surface-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         }`}
                       >
-                        <div className="text-[10px] font-mono text-[var(--accent-cyan)]">
+                        {selected && (
+                          <motion.span
+                            layoutId="pipeline-active-glow"
+                            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                            className="liquid-tab-active absolute inset-0 z-0 rounded-xl"
+                          />
+                        )}
+                        <div className="relative z-10 text-[10px] font-mono text-[var(--accent-cyan)]">
                           0{stage.step}
                         </div>
-                        <div className="text-xs font-semibold truncate">
+                        <div className="relative z-10 text-xs font-semibold truncate">
                           {stage.name}
                         </div>
                       </button>
@@ -208,18 +281,28 @@ export function ExperienceSection() {
                   })}
                 </div>
 
-                <div className="mt-4 liquid-subcard rounded-2xl p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-mono uppercase tracking-wider text-[var(--accent-violet)]">
-                      Stage 0{currentStage.step} · {currentStage.tool}
-                    </span>
-                    <span className="text-[11px] font-mono text-[var(--accent-emerald)]">
-                      Passed
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {currentStage.description}
-                  </p>
+                <div className="mt-4 liquid-subcard rounded-2xl p-4 min-h-[86px]">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentStage.step}
+                      initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono uppercase tracking-wider text-[var(--accent-violet)]">
+                          Stage 0{currentStage.step} · {currentStage.tool}
+                        </span>
+                        <span className="text-[11px] font-mono text-[var(--accent-emerald)]">
+                          Passed
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {currentStage.description}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               </LiquidCard>
             </motion.div>
@@ -228,10 +311,11 @@ export function ExperienceSection() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, delay: 0.14 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5, delay: 0.12 }}
             >
               <LiquidCard
+                shimmerSweep
                 glowColor="rgba(251, 191, 36, 0.22)"
                 className="scroll-reveal-card rounded-3xl p-6"
               >
@@ -270,10 +354,11 @@ export function ExperienceSection() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, delay: 0.18 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5, delay: 0.16 }}
             >
               <LiquidCard
+                shimmerSweep
                 glowColor="rgba(56, 189, 248, 0.22)"
                 className="scroll-reveal-card rounded-3xl p-6"
               >
@@ -303,7 +388,7 @@ export function ExperienceSection() {
                 </div>
               </LiquidCard>
             </motion.div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

@@ -111,7 +111,7 @@ export function MailBoxButton({ className = "", children }: MailBoxButtonProps) 
         aria-labelledby="mailbox-dialog-title"
         onClose={handleClose}
         {...({ closedby: "any" } as Record<string, string>)}
-        className="liquid-dialog liquid-glass-strong w-full max-w-md"
+        className="liquid-dialog liquid-modal w-full max-w-md"
       >
         {open && (
           <div className="p-6 space-y-5">
@@ -161,7 +161,7 @@ export function MailBoxButton({ className = "", children }: MailBoxButtonProps) 
                   trackEvent("mailbox_action_clicked", { action: "gmail_web" });
                   dialogRef.current?.close();
                 }}
-                className="touch-target inline-flex items-center justify-between rounded-2xl bg-gradient-to-r from-cyan-500 via-sky-500 to-violet-500 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.01]"
+                className="touch-target inline-flex items-center justify-between rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.01]"
               >
                 <span>Compose in Gmail Web</span>
                 <ExternalLink aria-hidden="true" className="h-4 w-4" />

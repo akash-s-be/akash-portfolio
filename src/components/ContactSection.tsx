@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
+  Loader2,
   Mail,
   Phone,
   Send,
@@ -17,31 +19,47 @@ import { RESUME } from "@/data/resume";
 import { trackEvent } from "@/lib/analytics";
 import { LiquidCard } from "./LiquidCard";
 import { MailBoxButton } from "./MailBoxButton";
+import { useMotionPreferences } from "./MotionPreferencesContext";
 
 export function ContactSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const { isMotionPaused } = useMotionPreferences();
   const [copiedField, setCopiedField] = useState<"email" | "phone" | "message" | null>(
     null
   );
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "center center"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 150, damping: 28 });
+  const frameScale = useTransform(smoothProgress, [0, 1], [0.95, 1]);
+  const frameY = useTransform(smoothProgress, [0, 1], [34, 0]);
+  const leftX = useTransform(smoothProgress, [0, 1], [-24, 0]);
+  const rightX = useTransform(smoothProgress, [0, 1], [24, 0]);
   const [statusMessage, setStatusMessage] = useState("");
+  const [sendError, setSendError] = useState("");
   const [name, setName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [message, setMessage] = useState("");
   const [isReadyToSend, setIsReadyToSend] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+
+  useEffect(() => {
+    if (!isReadyToSend) return;
+    const timer = window.setTimeout(() => {
+      setIsReadyToSend(false);
+      setSendError("");
+      setName("");
+      setSenderEmail("");
+      setMessage("");
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [isReadyToSend]);
 
   const trimmedName = name.trim() || "Hiring Team";
   const trimmedEmail = senderEmail.trim();
   const trimmedMessage = message.trim();
-
-  const subjectText = `Frontend Opportunity / Collaboration Inquiry from ${trimmedName}`;
-  const bodyText = `Name: ${trimmedName}\nEmail: ${trimmedEmail}\n\nMessage:\n${trimmedMessage}`;
-
-  const mailtoUrl = `mailto:${RESUME.profile.email}?subject=${encodeURIComponent(
-    subjectText
-  )}&body=${encodeURIComponent(bodyText)}`;
-
-  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-    RESUME.profile.email
-  )}&su=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`;
 
   const handleCopy = async (
     field: "email" | "phone" | "message",
@@ -59,33 +77,56 @@ export function ContactSection() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setIsReadyToSend(true);
-    setStatusMessage(
-      "Your message is prepared. Choose Gmail Web, your Mail app, or Copy below."
-    );
-    trackEvent("contact_message_prepared", {
-      has_name: Boolean(name.trim()),
-      message_length: trimmedMessage.length,
-    });
+    if (isSending) return;
+    setSendError("");
 
-    const link = document.createElement("a");
-    link.href = mailtoUrl;
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (trimmedName.length < 2) {
+      setSendError("Please enter your name (at least 2 characters).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setSendError("Please enter a valid email address (e.g., name@company.com).");
+      return;
+    }
+    if (trimmedMessage.length < 10) {
+      setSendError("Please enter a message of at least 10 characters.");
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmedName, email: trimmedEmail, message: trimmedMessage, website: "" }),
+      });
+      const result = (await response.json()) as { error?: string; emailId?: string };
+      if (!response.ok) throw new Error(result.error || "Unable to send your message. Please try again.");
+      setIsReadyToSend(true);
+      trackEvent("contact_message_sent", { message_length: trimmedMessage.length });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Unable to send your message. Please try again.";
+      setSendError(errorMessage);
+      trackEvent("contact_message_failed");
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleReset = () => {
     setIsReadyToSend(false);
     setCopiedField(null);
-    setStatusMessage("");
+    setSendError("");
+    setName("");
+    setSenderEmail("");
+    setMessage("");
   };
 
   return (
     <section
+      ref={sectionRef}
       id="contact"
       className="py-14 sm:py-20 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20"
     >
@@ -94,7 +135,7 @@ export function ContactSection() {
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
+          viewport={{ once: true, amount: 0.1 }}
           transition={{ duration: 0.45 }}
           className="space-y-2.5"
         >
@@ -113,17 +154,26 @@ export function ContactSection() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
+          viewport={{ once: true, amount: 0.1 }}
           transition={{ duration: 0.5 }}
+          style={isMotionPaused ? undefined : { scale: frameScale, y: frameY }}
         >
           <LiquidCard
             strong
+            shimmerSweep
             glowColor="rgba(56, 189, 248, 0.25)"
             className="scroll-reveal-card rounded-[2rem] p-5 sm:p-8 lg:p-10"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
               {/* Left Column: Distinct Individual Sub-Cards */}
-              <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+              <motion.div
+                initial={{ opacity: 0, x: -24 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                style={isMotionPaused ? undefined : { x: leftX }}
+                className="lg:col-span-5 flex flex-col justify-between gap-4"
+              >
                 <div className="space-y-3.5">
                   {/* Direct Email Sub-Card */}
                   <div className="liquid-subcard rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
@@ -250,7 +300,7 @@ export function ContactSection() {
                   <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[var(--accent-emerald)]">
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                      className="pulse-ring-beacon h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
                     />
                     Available for Opportunities
                   </div>
@@ -266,10 +316,17 @@ export function ContactSection() {
                     </p>
                   )}
                 </div>
-              </div>
+              </motion.div>
 
               {/* Right Column: Equal-Height Interactive Message Composer */}
-              <div className="lg:col-span-7 flex flex-col">
+              <motion.div
+                initial={{ opacity: 0, x: 24 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                style={isMotionPaused ? undefined : { x: rightX }}
+                className="lg:col-span-7 flex flex-col"
+              >
                 <AnimatePresence mode="wait">
                   {!isReadyToSend ? (
                     <motion.form
@@ -281,6 +338,10 @@ export function ContactSection() {
                       onSubmit={handleSubmit}
                       className="liquid-subcard rounded-3xl p-5 sm:p-7 flex-1 flex flex-col justify-between gap-4"
                     >
+                      <div className="absolute h-0 w-0 overflow-hidden" aria-hidden="true">
+                        <label htmlFor="contact-website">Website</label>
+                        <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <label
@@ -342,124 +403,75 @@ export function ContactSection() {
                         />
                       </div>
 
+                      {sendError && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-red-400"
+                        >
+                          <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
+                          <span>{sendError}</span>
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <span className="text-xs text-[var(--text-muted)]">
-                          Send via Gmail Web, Mail app, or 1-click copy to{" "}
-                          <span className="font-mono">{RESUME.profile.email}</span>
+                          Your message will be delivered directly to{" "}
+                          <span className="font-mono text-[var(--text-secondary)]">{RESUME.profile.email}</span>
                         </span>
                         <button
                           type="submit"
-                          className="touch-target inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-violet-500 px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_28px_-6px_rgba(56,189,248,0.55)] transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                          disabled={isSending}
+                          aria-busy={isSending}
+                          className="touch-target inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_28px_-6px_rgba(14,165,233,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:pointer-events-none disabled:opacity-70"
                         >
-                          <Send aria-hidden="true" className="h-4 w-4" />
-                          <span>Send Message</span>
+                          {isSending ? (
+                            <>
+                              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                              <span>Sending...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send aria-hidden="true" className="h-4 w-4" />
+                              <span>Send Message</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     </motion.form>
                   ) : (
                     <motion.div
                       key="contact-ready"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.22 }}
-                      className="liquid-subcard rounded-3xl p-5 sm:p-7 flex-1 flex flex-col justify-between gap-5"
+                      initial={{ opacity: 0, scale: 0.97 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      transition={{ duration: 0.25 }}
+                      className="liquid-subcard rounded-3xl p-6 sm:p-10 flex-1 flex flex-col items-center justify-center text-center gap-4"
                     >
-                      <div className="flex items-start gap-3">
-                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--pill-emerald-bg)] border border-[var(--pill-emerald-border)] text-[var(--accent-emerald)]">
-                          <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
-                        </span>
-                        <div>
-                          <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                            Message Ready to Send
-                          </h3>
-                          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                            If your desktop mail app didn&apos;t pop up automatically, choose your preferred option below:
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl border border-[var(--hairline-border)] bg-[var(--input-bg)] p-4 space-y-1.5 text-xs sm:text-sm flex-1">
-                        <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                          To: {RESUME.profile.email} · Subject: {subjectText}
-                        </div>
-                        <p className="whitespace-pre-wrap text-[var(--text-primary)] leading-relaxed">
-                          {trimmedMessage}
+                      <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--pill-emerald-bg)] border border-[var(--pill-emerald-border)] text-[var(--accent-emerald)] shadow-[0_0_24px_rgba(52,211,153,0.25)]">
+                        <CheckCircle2 aria-hidden="true" className="h-7 w-7" />
+                      </span>
+                      <div className="space-y-1.5 max-w-md">
+                        <h3 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+                          Message Sent Successfully!
+                        </h3>
+                        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                          Thank you for reaching out. Your message has been sent to{" "}
+                          <span className="font-mono text-[var(--text-primary)]">{RESUME.profile.email}</span>
+                          {trimmedEmail ? ` and I'll reply to ${trimmedEmail} soon.` : "."}
                         </p>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <a
-                          href={gmailComposeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() =>
-                            trackEvent("contact_delivery_clicked", {
-                              method: "gmail_web",
-                            })
-                          }
-                          className="touch-target inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-violet-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_28px_-6px_rgba(56,189,248,0.55)] transition-transform hover:scale-[1.02]"
-                        >
-                          <span>Open in Gmail</span>
-                          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                        </a>
-
-                        <a
-                          href={mailtoUrl}
-                          onClick={() =>
-                            trackEvent("contact_delivery_clicked", {
-                              method: "mailto",
-                            })
-                          }
-                          className="touch-target liquid-pill inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02]"
-                        >
-                          <Mail aria-hidden="true" className="h-4 w-4 text-[var(--accent-cyan)]" />
-                          <span>Open Mail App</span>
-                        </a>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopy(
-                              "message",
-                              `To: ${RESUME.profile.email}\nSubject: ${subjectText}\n\n${bodyText}`,
-                              "Formatted message"
-                            )
-                          }
-                          className="touch-target liquid-pill inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] cursor-pointer transition-transform hover:scale-[1.02]"
-                        >
-                          {copiedField === "message" ? (
-                            <>
-                              <Check
-                                aria-hidden="true"
-                                className="h-4 w-4 text-[var(--accent-emerald)]"
-                              />
-                              <span>Copied Message</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy
-                                aria-hidden="true"
-                                className="h-4 w-4 text-[var(--accent-cyan)]"
-                              />
-                              <span>Copy Message</span>
-                            </>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleReset}
-                          className="touch-target ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span>Edit Message</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="touch-target mt-1 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>Send Another Message</span>
+                      </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </div>
+              </motion.div>
             </div>
           </LiquidCard>
         </motion.div>

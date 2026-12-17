@@ -28,6 +28,9 @@ export function Footer() {
             <a href="#experience" className="hover:text-[var(--text-primary)] transition-colors">
               Experience
             </a>
+            <a href="#resume" className="hover:text-[var(--text-primary)] transition-colors">
+              Resume
+            </a>
             <a
               href={RESUME.profile.linkedinUrl}
               target="_blank"

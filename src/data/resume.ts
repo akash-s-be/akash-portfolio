@@ -73,6 +73,14 @@ export const RESUME = {
       "Experienced in AI-powered feature integration and AI-assisted development across FinTech, ESG and Insurance domains. Proficient in state management, API integration, performance optimization, automated testing, CI/CD, SIT/UAT/PROD releases, production support, developer mentoring and code quality practices using SonarQube, ESLint and testing tools.",
     ],
   },
+  resumeFiles: {
+    pdfUrl: "/resume/Akash_S_FE_Resume.pdf",
+    pdfFilename: "Akash_S_FE_Resume.pdf",
+    pdfSize: "102 KB",
+    docxUrl: "/resume/Akash_S_FE_Resume.docx",
+    docxFilename: "Akash_S_FE_Resume.docx",
+    docxSize: "12 KB",
+  },
   metrics: [
     {
       value: 3.5,

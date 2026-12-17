@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { motion, useScroll, useSpring, useTransform, useVelocity } from "motion/react";
 import {
   Bot,
   Code2,
@@ -121,12 +122,24 @@ function MarqueeTrack({
 }
 
 export function TechMarquee() {
+  const sectionRef = useRef<HTMLElement>(null);
   const [speed, setSpeed] = useState<StreamSpeed>("flow");
   const { isMotionPaused, toggleMotionPaused } = useMotionPreferences();
   const durations = SPEED_DURATIONS[speed];
 
+  const { scrollY, scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const scrollVelocity = useVelocity(scrollY);
+  const smoothVelocity = useSpring(scrollVelocity, { damping: 45, stiffness: 320 });
+  const skewX = useTransform(smoothVelocity, [-1800, 0, 1800], [-6, 0, 6]);
+  const streamXShift = useTransform(scrollYProgress, [0, 1], [36, -36]);
+  const streamScale = useTransform(scrollYProgress, [0, 0.25, 0.75, 1], [0.96, 1, 1, 0.97]);
+
   return (
     <section
+      ref={sectionRef}
       aria-label="Technical ecosystem stream"
       className="relative w-full py-8 sm:py-10 my-2 border-y border-[var(--hairline-border)] bg-[var(--glass-bg-subtle)] backdrop-blur-2xl overflow-hidden"
     >
@@ -143,8 +156,12 @@ export function TechMarquee() {
       {/* Full-width Stream Controls Header */}
       <div className="relative z-10 w-full px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--pill-cyan-bg)] border border-[var(--pill-cyan-border)] text-[var(--accent-cyan)]">
+          <span className="relative inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--pill-cyan-bg)] border border-[var(--pill-cyan-border)] text-[var(--accent-cyan)]">
             <Waves aria-hidden="true" className="h-4 w-4" />
+            <span
+              aria-hidden="true"
+              className="pulse-ring-beacon absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400"
+            />
           </span>
           <div>
             <p className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
@@ -206,9 +223,14 @@ export function TechMarquee() {
       </div>
 
       {/* 3 Full-Bleed Counter-Scrolling Liquid Glass Tracks */}
-      <div
+      <motion.div
+        initial={{ opacity: 0, y: 22 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 space-y-2.5"
         style={{
+          ...(isMotionPaused ? {} : { skewX, x: streamXShift, scale: streamScale }),
           maskImage:
             "linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%)",
           WebkitMaskImage:
@@ -218,7 +240,7 @@ export function TechMarquee() {
         <MarqueeTrack items={RESUME.marqueeTracks.rowOne} direction="left" duration={durations[0]} />
         <MarqueeTrack items={RESUME.marqueeTracks.rowTwo} direction="right" duration={durations[1]} />
         <MarqueeTrack items={RESUME.marqueeTracks.rowThree} direction="left" duration={durations[2]} />
-      </div>
+      </motion.div>
     </section>
   );
 }

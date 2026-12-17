@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import { Menu, Moon, Pause, Play, Sun, X } from "lucide-react";
 import { useMotionPreferences } from "./MotionPreferencesContext";
 
@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { id: "skills", label: "Skills", href: "#skills" },
   { id: "projects", label: "Projects", href: "#projects" },
   { id: "experience", label: "Experience", href: "#experience" },
+  { id: "resume", label: "Resume", href: "#resume" },
   { id: "contact", label: "Contact", href: "#contact" },
 ] as const;
 
@@ -25,6 +26,12 @@ export function Navbar() {
   );
   const { isMotionPaused, toggleMotionPaused, effectiveTheme, toggleTheme } =
     useMotionPreferences();
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
 
   useEffect(() => {
     const sections = NAV_LINKS.map((item) => document.getElementById(item.id)).filter(
@@ -75,7 +82,15 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 sm:pt-4 pointer-events-none">
       <div className="w-full pointer-events-auto">
-        <div className="liquid-navbar liquid-sheen rounded-2xl sm:rounded-full px-3 py-2 sm:px-4 sm:py-2 flex items-center justify-between gap-2">
+        <div className="liquid-navbar liquid-sheen relative overflow-hidden rounded-2xl sm:rounded-full px-3 py-2 sm:px-4 sm:py-2 flex items-center justify-between gap-2">
+          {/* Continuous scroll-flow progress ribbon */}
+          {!isMotionPaused && (
+            <motion.div
+              aria-hidden="true"
+              style={{ scaleX: smoothProgress, transformOrigin: "0% 50%" }}
+              className="pointer-events-none absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-400 opacity-85"
+            />
+          )}
           {/* Brand Signature */}
           <a
             href="#hero"
@@ -83,7 +98,7 @@ export function Navbar() {
           >
             <span
               aria-hidden="true"
-              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/90 via-sky-500/80 to-violet-500/90 text-xs font-bold text-white shadow-[0_0_20px_rgba(56,189,248,0.45)]"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 via-blue-500 to-blue-600 text-xs font-bold text-white shadow-[0_0_18px_rgba(56,189,248,0.45)]"
             >
               AS
             </span>
@@ -153,7 +168,7 @@ export function Navbar() {
 
             <a
               href="#contact"
-              className="hidden sm:inline-flex items-center justify-center rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-[0_6px_20px_-4px_rgba(56,189,248,0.55)] transition-transform hover:scale-[1.03] active:scale-[0.98]"
+              className="hidden sm:inline-flex items-center justify-center rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-[0_6px_20px_-4px_rgba(14,165,233,0.5)] transition-transform hover:scale-[1.03] active:scale-[0.98]"
             >
               Hire Me
             </a>

@@ -6,6 +6,7 @@ interface LiquidCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   strong?: boolean;
   interactiveTilt?: boolean;
+  shimmerSweep?: boolean;
   glowColor?: string;
 }
 
@@ -14,7 +15,8 @@ export function LiquidCard({
   className = "",
   strong = false,
   interactiveTilt = false,
-  glowColor = "rgba(56, 189, 248, 0.22)",
+  shimmerSweep = false,
+  glowColor = "rgba(56, 189, 248, 0.24)",
   style,
   ...props
 }: LiquidCardProps) {
@@ -38,8 +40,8 @@ export function LiquidCard({
       const paused =
         document.documentElement.getAttribute("data-motion-paused") === "true";
       if (!reduced && !paused) {
-        const ry = ((px - 50) / 50) * 4.5;
-        const rx = -((py - 50) / 50) * 4.5;
+        const ry = ((px - 50) / 50) * 5;
+        const rx = -((py - 50) / 50) * 5;
         setTilt({ rx, ry });
       }
     }
@@ -70,7 +72,29 @@ export function LiquidCard({
       className={`${strong ? "liquid-glass-strong" : "liquid-glass"} liquid-sheen overflow-hidden ${className}`}
       {...props}
     >
-      {/* Interactive pointer-reactive specular refraction layer */}
+      {/* Curved top Liquid Glass specular reflection */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1/2 opacity-45"
+        style={{
+          background:
+            "radial-gradient(120% 70% at 25% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 48%, transparent 72%)",
+        }}
+      />
+
+      {/* Optional periodic diagonal specular light sweep */}
+      {shimmerSweep && (
+        <div
+          aria-hidden="true"
+          className="glass-sweep-beam pointer-events-none absolute inset-y-0 w-1/3"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%)",
+          }}
+        />
+      )}
+
+      {/* Interactive pointer-reactive chromatic refraction spotlight */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"

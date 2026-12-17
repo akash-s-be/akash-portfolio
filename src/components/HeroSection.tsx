@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   ArrowRight,
   Award,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Layers,
   Mail,
   MapPin,
@@ -18,22 +19,65 @@ import { trackEvent } from "@/lib/analytics";
 import { LiquidCard } from "./LiquidCard";
 import { AnimatedCounter } from "./AnimatedCounter";
 import { MailBoxButton } from "./MailBoxButton";
+import { ScrambleText } from "./ScrambleText";
+import { MagneticWrapper } from "./MagneticWrapper";
+import { useMotionPreferences } from "./MotionPreferencesContext";
+import { ResumeModal } from "./ResumeModal";
+
+const HERO_TAGLINES = [
+  `Frontend Developer · ${RESUME.profile.experienceYears} Years`,
+  "React.js · Next.js SSR Architect",
+  "React Native · FinTech & ESG",
+  "White-Label Multi-Tenancy",
+];
 
 export function HeroSection() {
+  const heroRef = useRef<HTMLElement>(null);
   const [activeTabId, setActiveTabId] = useState<string>(RESUME.heroSpotlightTabs[0].id);
+  const [taglineIndex, setTaglineIndex] = useState(0);
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const { isMotionPaused } = useMotionPreferences();
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, { stiffness: 160, damping: 28 });
+  const leftY = useTransform(smoothScroll, [0, 1], [0, -48]);
+  const leftOpacity = useTransform(smoothScroll, [0, 0.85, 1], [1, 0.92, 0.35]);
+  const rightY = useTransform(smoothScroll, [0, 1], [0, -88]);
+  const rightRotateX = useTransform(smoothScroll, [0, 1], [0, 7]);
+  const rightScale = useTransform(smoothScroll, [0, 1], [1, 0.94]);
+  const metricsY = useTransform(smoothScroll, [0, 1], [0, -24]);
+
+  useEffect(() => {
+    if (isMotionPaused) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const timer = window.setInterval(() => {
+      setTaglineIndex((prev) => (prev + 1) % HERO_TAGLINES.length);
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, [isMotionPaused]);
+
   const currentTab =
     RESUME.heroSpotlightTabs.find((t) => t.id === activeTabId) ??
     RESUME.heroSpotlightTabs[0];
 
   return (
     <section
+      ref={heroRef}
       id="hero"
       className="relative pt-10 pb-14 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20"
     >
       <div className="w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-center">
           {/* Left Column: Kinetic Typography & Narrative */}
-          <div className="lg:col-span-7 flex flex-col items-start gap-6">
+          <motion.div
+            style={isMotionPaused ? undefined : { y: leftY, opacity: leftOpacity }}
+            className="lg:col-span-7 flex flex-col items-start gap-6"
+          >
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -43,9 +87,9 @@ export function HeroSection() {
               <span className="liquid-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)]">
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"
+                  className="pulse-ring-beacon h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"
                 />
-                <span>Frontend Developer · {RESUME.profile.experienceYears} Years</span>
+                <ScrambleText text={HERO_TAGLINES[taglineIndex]} durationMs={550} />
               </span>
               <span className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
                 <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
@@ -53,27 +97,38 @@ export function HeroSection() {
               </span>
             </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-3"
-            >
+            <div className="space-y-3">
               <h1
                 id="main-heading"
                 tabIndex={-1}
                 className="font-display font-extrabold tracking-tight leading-[1.06] text-[clamp(2.25rem,5.2vw,4.25rem)] text-[var(--text-primary)]"
               >
-                Hi, I&apos;m{" "}
-                <span className="bg-gradient-to-r from-cyan-500 via-sky-500 to-violet-500 bg-clip-text text-transparent">
-                  {RESUME.profile.name}
+                <span className="block overflow-hidden">
+                  <motion.span
+                    initial={{ y: "100%", opacity: 0 }}
+                    animate={{ y: "0%", opacity: 1 }}
+                    transition={{ duration: 0.65, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    className="block"
+                  >
+                    Hi, I&apos;m{" "}
+                    <span className="bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-400 bg-clip-text text-transparent">
+                      {RESUME.profile.name}
+                    </span>
+                    .
+                  </motion.span>
                 </span>
-                .
-                <span className="block mt-1 text-[clamp(1.5rem,3.4vw,2.7rem)] font-bold text-[var(--text-secondary)]">
-                  Architecting Scalable Web &amp; Mobile Apps.
+                <span className="block overflow-hidden mt-1">
+                  <motion.span
+                    initial={{ y: "100%", opacity: 0 }}
+                    animate={{ y: "0%", opacity: 1 }}
+                    transition={{ duration: 0.65, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="block text-[clamp(1.5rem,3.4vw,2.7rem)] font-bold text-[var(--text-secondary)]"
+                  >
+                    Architecting Scalable Web &amp; Mobile Apps.
+                  </motion.span>
                 </span>
               </h1>
-            </motion.div>
+            </div>
 
             <motion.p
               initial={{ opacity: 0, y: 16 }}
@@ -92,17 +147,27 @@ export function HeroSection() {
               transition={{ duration: 0.5, delay: 0.22 }}
               className="flex flex-wrap gap-2"
             >
-              {RESUME.profile.headlineRoles.map((tech) => (
-                <li
+              {RESUME.profile.headlineRoles.map((tech, idx) => (
+                <motion.li
                   key={tech}
+                  initial={{ opacity: 0, scale: 0.9, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.24 + idx * 0.05 }}
+                  whileHover={{ y: -2, scale: 1.04 }}
                   className="liquid-pill rounded-full px-3.5 py-1 text-xs sm:text-sm font-mono font-medium text-[var(--text-primary)]"
                 >
                   {tech}
-                </li>
+                </motion.li>
               ))}
-              <li className="liquid-pill rounded-full px-3.5 py-1 text-xs sm:text-sm font-mono font-medium text-[var(--accent-cyan)]">
+              <motion.li
+                initial={{ opacity: 0, scale: 0.9, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.44 }}
+                whileHover={{ y: -2, scale: 1.04 }}
+                className="liquid-pill rounded-full px-3.5 py-1 text-xs sm:text-sm font-mono font-medium text-[var(--accent-cyan)]"
+              >
                 AI Integration
-              </li>
+              </motion.li>
             </motion.ul>
 
             {/* Action Buttons */}
@@ -112,54 +177,98 @@ export function HeroSection() {
               transition={{ duration: 0.5, delay: 0.28 }}
               className="flex flex-wrap items-center gap-3 pt-1 w-full sm:w-auto"
             >
-              <a
-                href="#projects"
-                className="touch-target group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-violet-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(56,189,248,0.6)] transition-all hover:scale-[1.02] hover:shadow-[0_16px_38px_-6px_rgba(56,189,248,0.75)] active:scale-[0.98]"
-              >
-                <span>Explore Flagship Work</span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                />
-              </a>
+              <MagneticWrapper strength={0.22}>
+                <a
+                  href="#projects"
+                  className="touch-target group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_-8px_rgba(14,165,233,0.55)] transition-all hover:scale-[1.02] hover:shadow-[0_16px_36px_-6px_rgba(14,165,233,0.7)] active:scale-[0.98]"
+                >
+                  <span>Explore Flagship Work</span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  />
+                </a>
+              </MagneticWrapper>
 
-              <MailBoxButton className="touch-target liquid-glass inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
-                <Mail aria-hidden="true" className="h-4 w-4 text-[var(--accent-cyan)]" />
-                <span>{RESUME.profile.email}</span>
-              </MailBoxButton>
+              <MagneticWrapper strength={0.18}>
+                <MailBoxButton className="touch-target liquid-glass inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+                  <Mail aria-hidden="true" className="h-4 w-4 text-[var(--accent-cyan)]" />
+                  <span>{RESUME.profile.email}</span>
+                </MailBoxButton>
+              </MagneticWrapper>
 
-              <a
-                href={RESUME.profile.phoneHref}
-                onClick={() => trackEvent("phone_clicked", { location: "hero" })}
-                className="touch-target liquid-glass inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <Phone aria-hidden="true" className="h-4 w-4 text-[var(--accent-emerald)]" />
-                <span>{RESUME.profile.phone}</span>
-              </a>
+              <MagneticWrapper strength={0.18}>
+                <a
+                  href={RESUME.profile.phoneHref}
+                  onClick={() => trackEvent("phone_clicked", { location: "hero" })}
+                  className="touch-target liquid-glass inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  <Phone aria-hidden="true" className="h-4 w-4 text-[var(--accent-emerald)]" />
+                  <span>{RESUME.profile.phone}</span>
+                </a>
+              </MagneticWrapper>
 
-              <a
-                href={RESUME.profile.linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackEvent("linkedin_clicked", { location: "hero" })}
-                className="touch-target liquid-pill inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-              >
-                <span>LinkedIn</span>
-                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-              </a>
+              <MagneticWrapper strength={0.18}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResumeOpen(true);
+                    trackEvent("resume_viewed", { format: "pdf", source: "hero" });
+                  }}
+                  className="touch-target liquid-glass inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                >
+                  <FileText aria-hidden="true" className="h-4 w-4 text-[var(--accent-violet)]" />
+                  <span>View Resume</span>
+                </button>
+              </MagneticWrapper>
+
+              <MagneticWrapper strength={0.18}>
+                <a
+                  href={RESUME.profile.linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent("linkedin_clicked", { location: "hero" })}
+                  className="touch-target liquid-pill inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  <span>LinkedIn</span>
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
+              </MagneticWrapper>
             </motion.div>
-          </div>
+          </motion.div>
 
           {/* Right Column: Interactive Liquid Glass Architecture Spotlight */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, scale: 0.94, y: 24, rotateX: 8 }}
+            animate={
+              isMotionPaused
+                ? { opacity: 1, scale: 1, y: 0, rotateX: 0 }
+                : { opacity: 1, scale: 1, y: [0, -6, 0], rotateX: 0 }
+            }
+            transition={{
+              opacity: { duration: 0.6, delay: 0.18, ease: [0.16, 1, 0.3, 1] },
+              scale: { duration: 0.6, delay: 0.18, ease: [0.16, 1, 0.3, 1] },
+              rotateX: { duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] },
+              y: isMotionPaused
+                ? { duration: 0.6, delay: 0.18 }
+                : { duration: 6, repeat: Infinity, ease: "easeInOut" },
+            }}
+            style={
+              isMotionPaused
+                ? { transformPerspective: 1000 }
+                : {
+                    y: rightY,
+                    rotateX: rightRotateX,
+                    scale: rightScale,
+                    transformPerspective: 1000,
+                  }
+            }
             className="lg:col-span-5"
           >
             <LiquidCard
               strong
               interactiveTilt
+              shimmerSweep
               glowColor="rgba(56, 189, 248, 0.28)"
               className="rounded-3xl p-5 sm:p-6"
             >
@@ -222,10 +331,10 @@ export function HeroSection() {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={currentTab.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                    initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-3.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -280,16 +389,25 @@ export function HeroSection() {
         </div>
 
         {/* Animated Impact Metrics Bento Strip */}
-        <div className="mt-10 sm:mt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <motion.div
+          style={isMotionPaused ? undefined : { y: metricsY }}
+          className="mt-10 sm:mt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"
+        >
           {RESUME.metrics.map((metric, index) => (
             <motion.div
               key={metric.label}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.45, delay: index * 0.07 }}
+              initial={{ opacity: 0, y: 24, rotateX: 10, scale: 0.96 }}
+              whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{
+                type: "spring",
+                stiffness: 220,
+                damping: 22,
+                delay: index * 0.08,
+              }}
+              style={{ transformPerspective: 900 }}
             >
-              <LiquidCard className="rounded-2xl p-4 sm:p-5 h-full">
+              <LiquidCard shimmerSweep className="rounded-2xl p-4 sm:p-5 h-full">
                 <div className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
                   <AnimatedCounter value={metric.value} suffix={metric.suffix} />
                 </div>
@@ -302,8 +420,14 @@ export function HeroSection() {
               </LiquidCard>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
       </div>
+
+      <ResumeModal
+        open={resumeOpen}
+        onClose={() => setResumeOpen(false)}
+        source="hero"
+      />
     </section>
   );
 }

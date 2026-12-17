@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -15,6 +15,8 @@ import {
 import { RESUME, type ProjectItem } from "@/data/resume";
 import { trackEvent } from "@/lib/analytics";
 import { LiquidCard } from "./LiquidCard";
+import { MagneticWrapper } from "./MagneticWrapper";
+import { useMotionPreferences } from "./MotionPreferencesContext";
 
 const PROJECT_THEME: Record<
   ProjectItem["accent"],
@@ -46,11 +48,26 @@ const PROJECT_THEME: Record<
 };
 
 export function ProjectsSection() {
+  const sectionRef = useRef<HTMLElement>(null);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const { isMotionPaused } = useMotionPreferences();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const savedScrollYRef = useRef<number>(0);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 150, damping: 28 });
+  const leftCardX = useTransform(smoothProgress, [0, 0.28], [-28, 0]);
+  const leftCardRotateY = useTransform(smoothProgress, [0, 0.28], [6, 0]);
+  const centerCardY = useTransform(smoothProgress, [0, 0.28], [46, 0]);
+  const centerCardScale = useTransform(smoothProgress, [0, 0.28], [0.93, 1]);
+  const rightCardX = useTransform(smoothProgress, [0, 0.28], [28, 0]);
+  const rightCardRotateY = useTransform(smoothProgress, [0, 0.28], [-6, 0]);
+  const sideCardY = useTransform(smoothProgress, [0, 0.28], [28, 0]);
 
   const openProjectModal = (
     project: ProjectItem,
@@ -137,15 +154,16 @@ export function ProjectsSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="projects"
       className="py-14 sm:py-20 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20"
     >
       <div className="w-full">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.45 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="space-y-2.5 mb-8 sm:mb-12"
         >
           <span className="liquid-pill inline-flex items-center rounded-full px-3 py-1 text-xs font-mono uppercase tracking-wider text-[var(--accent-violet)]">
@@ -165,18 +183,47 @@ export function ProjectsSection() {
             const theme = PROJECT_THEME[project.accent];
             const Icon = theme.icon;
 
+            const cardScrollStyle = isMotionPaused
+              ? { transformPerspective: 1000 }
+              : index === 0
+              ? {
+                  x: leftCardX,
+                  y: sideCardY,
+                  rotateY: leftCardRotateY,
+                  transformPerspective: 1000,
+                }
+              : index === 1
+              ? {
+                  y: centerCardY,
+                  scale: centerCardScale,
+                  transformPerspective: 1000,
+                }
+              : {
+                  x: rightCardX,
+                  y: sideCardY,
+                  rotateY: rightCardRotateY,
+                  transformPerspective: 1000,
+                };
+
             return (
               <motion.article
                 key={project.id}
-                initial={{ opacity: 0, y: 22 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.5, delay: index * 0.08 }}
+                initial={{ opacity: 0, y: 32, rotateX: 10, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 190,
+                  damping: 22,
+                  delay: index * 0.1,
+                }}
+                style={cardScrollStyle}
                 className="flex"
               >
                 <LiquidCard
                   strong
                   interactiveTilt
+                  shimmerSweep
                   glowColor={theme.glow}
                   className="scroll-reveal-card rounded-3xl p-6 sm:p-7 w-full"
                 >
@@ -254,17 +301,19 @@ export function ProjectsSection() {
                       )}
                     </ul>
 
-                    <button
-                      type="button"
-                      onClick={(e) => openProjectModal(project, e.currentTarget)}
-                      className="touch-target group w-full liquid-subcard hover:bg-[var(--surface-chip)] inline-flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-all cursor-pointer"
-                    >
-                      <span>View Full Details</span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="h-4 w-4 text-[var(--accent-cyan)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                      />
-                    </button>
+                    <MagneticWrapper strength={0.14} className="w-full block">
+                      <button
+                        type="button"
+                        onClick={(e) => openProjectModal(project, e.currentTarget)}
+                        className="touch-target group w-full liquid-subcard hover:bg-[var(--surface-chip)] inline-flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-all cursor-pointer"
+                      >
+                        <span>View Full Details</span>
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="h-4 w-4 text-[var(--accent-cyan)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        />
+                      </button>
+                    </MagneticWrapper>
                   </div>
                   </div>
                 </LiquidCard>
@@ -280,7 +329,7 @@ export function ProjectsSection() {
         aria-labelledby="project-dialog-title"
         onClose={handleDialogClose}
         {...({ closedby: "any" } as Record<string, string>)}
-        className="liquid-dialog liquid-glass-strong w-full"
+        className="liquid-dialog liquid-modal w-full"
       >
         {selectedProject && (
           <div className="flex flex-col max-h-[88dvh]">
@@ -327,10 +376,13 @@ export function ProjectsSection() {
                   Architecture Snapshot
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {selectedProject.architectureNotes.map((note) => (
-                    <div
+                  {selectedProject.architectureNotes.map((note, noteIdx) => (
+                    <motion.div
                       key={note.label}
-                      className="liquid-pill rounded-2xl p-3.5 space-y-0.5"
+                      initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.3, delay: noteIdx * 0.05 }}
+                      className="liquid-subcard rounded-2xl p-3.5 space-y-0.5"
                     >
                       <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                         {note.label}
@@ -338,7 +390,7 @@ export function ProjectsSection() {
                       <div className="text-sm font-semibold text-[var(--text-primary)]">
                         {note.value}
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               </div>
@@ -350,9 +402,12 @@ export function ProjectsSection() {
                   Key Engineering Contributions
                 </h2>
                 <ul className="space-y-2.5">
-                  {selectedProject.highlights.map((item) => (
-                    <li
+                  {selectedProject.highlights.map((item, hlIdx) => (
+                    <motion.li
                       key={item}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.28, delay: 0.1 + hlIdx * 0.04 }}
                       className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--text-secondary)]"
                     >
                       <CheckCircle2
@@ -360,7 +415,7 @@ export function ProjectsSection() {
                         className="h-4 w-4 shrink-0 text-[var(--accent-emerald)] mt-1"
                       />
                       <span>{item}</span>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               </div>
@@ -390,7 +445,7 @@ export function ProjectsSection() {
             >
               <button
                 type="submit"
-                className="touch-target rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 px-5 py-2 text-sm font-semibold text-white cursor-pointer transition-transform hover:scale-[1.02]"
+                className="touch-target rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-2 text-sm font-semibold text-white cursor-pointer transition-transform hover:scale-[1.02]"
               >
                 Done
               </button>
